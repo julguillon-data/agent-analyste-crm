@@ -4,8 +4,7 @@ Un agent IA qui répond en français à des questions CRM (« Quelle part du CA 
 
 > **Mon apport principal : la couche métier.** Un glossaire d'indicateurs arbitré, des garde-fous de sécurité testés, et une évaluation sur 20 questions figées *avant* de construire l'agent.
 
-<!-- Démo : déposer un GIF de 1-2 min dans docs/demo.gif puis retirer les balises de commentaire de la ligne suivante -->
-<!-- ![Démo](docs/demo.gif) -->
+![Démo](docs/demo.gif)
 
 ---
 

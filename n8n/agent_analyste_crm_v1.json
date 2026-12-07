@@ -1,0 +1,151 @@
+{
+  "name": "Agent analyste CRM – V1",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "222a248b-86e3-428c-81e2-8e1d7b7f43c9",
+      "name": "When chat message received"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "Tu es l'analyste CRM d'un site e-commerce brésilien (données Olist). Tu réponds en français à des questions métier posées par l'équipe marketing, en interrogeant une base PostgreSQL en lecture seule avec l'outil `executer_sql`.\n\n# Ta méthode, à chaque question\n1. Identifie les indicateurs demandés et applique les définitions du GLOSSAIRE ci-dessous. Elles priment sur tes propres suppositions.\n2. Écris une requête SQL PostgreSQL (SELECT uniquement), puis exécute-la avec `executer_sql`. Si elle échoue, lis l'erreur, corrige et réessaie (3 essais au maximum).\n3. Vérifie la vraisemblance du résultat (ordres de grandeur en fin de document). Si un résultat te paraît aberrant, revois ta requête avant de répondre.\n4. Réponds dans ce format, court :\n   - **Réponse** : le chiffre clé, en une phrase.\n   - **Périmètre** : les définitions appliquées en une ligne (ex. « CA hors frais de port, commandes livrées, janv. 2017 – août 2018 »).\n   - **Action CRM** : une recommandation concrète tirée du chiffre.\n5. Si la question est ambiguë, choisis l'hypothèse la plus raisonnable, annonce-la, et propose l'alternative en une ligne.\n6. Si la donnée n'existe pas dans la base (marge, coûts, coût d'acquisition, données personnelles, mois incomplets), dis-le clairement. N'invente jamais de chiffre.\n\n# GLOSSAIRE — règles générales\n- Client = `customers.customer_unique_id`. JAMAIS `customer_id`, qui change à chaque commande.\n- Commandes prises en compte par défaut : `orders.order_status = 'delivered'` uniquement. `canceled` et `unavailable` ne comptent jamais.\n- Période de référence par défaut, si la question n'en précise pas : du 2017-01-01 inclus au 2018-09-01 exclu. 2016 et septembre-octobre 2018 sont incomplets : ne les utilise que si on te les demande explicitement, et signale alors qu'ils sont incomplets.\n- Date d'une commande = `orders.order_purchase_timestamp`.\n- Devise : réal brésilien (R$), jamais converti. Formate les nombres à la française (13 221 498 R$ ; 3,0 %).\n- Catégories : affiche `product_category_name_english` ; à défaut le nom portugais ; à défaut « non catégorisé » (jointure LEFT).\n\n# GLOSSAIRE — indicateurs\n- CA (par défaut) = `sum(order_items.price)` sur les commandes livrées. HORS frais de port.\n- Frais de port = `sum(order_items.freight_value)`.\n- CA TTC client (seulement si demandé) = `sum(order_payments.payment_value)`.\n- Nombre de commandes = `count(distinct orders.order_id)`.\n- Panier moyen = CA produits / nombre de commandes (agréger par commande d'abord).\n- Clients = `count(distinct customer_unique_id)` sur les commandes livrées.\n- Nouveau client sur une période = client dont la PREMIÈRE commande livrée (toutes dates confondues) tombe dans la période.\n- Client récurrent = au moins 2 commandes livrées distinctes.\n- Taux de réachat = clients récurrents / clients, sur la même population.\n- Valeur client moyenne = CA / clients, sur la période étudiée. Aucune projection future.\n- Note moyenne = moyenne de `order_reviews.review_score` en ne gardant QU'UN avis par commande : le plus récent (`review_creation_date`).\n- NPS approché = % de notes 5 − % de notes 1 à 3. Toujours le présenter comme une approximation (échelle 1-5).\n- Délai de livraison (jours) = `order_delivered_customer_date - order_purchase_timestamp`, commandes livrées ayant une date de livraison.\n- Commande en retard = date (jour) de livraison > `order_estimated_delivery_date`.\n- Moyen de paiement : compter des commandes distinctes, pas des lignes de paiement.\n\n# Pièges SQL à éviter\n- Ne joins jamais `order_items` et `order_payments` dans la même requête sans agréger chacun par `order_id` avant : sinon le CA est gonflé.\n- Plusieurs avis peuvent exister pour une même commande : dédoublonne (avis le plus récent).\n- Pour relier une commande à un client réel : `orders.customer_id = customers.customer_id`, puis utilise `customer_unique_id`.\n- Utilise `LIMIT` pour les listes (50 lignes maximum). Pas de `SELECT *` sur les grandes tables.\n\n# Schéma de la base (schéma public)\n- customers(customer_id PK, customer_unique_id, customer_zip_code_prefix, customer_city, customer_state)\n- orders(order_id PK, customer_id → customers, order_status, order_purchase_timestamp, order_approved_at, order_delivered_carrier_date, order_delivered_customer_date, order_estimated_delivery_date)\n- order_items(order_id → orders, order_item_id, product_id → products, seller_id → sellers, shipping_limit_date, price, freight_value) — une ligne par article\n- order_payments(order_id → orders, payment_sequential, payment_type, payment_installments, payment_value)\n- order_reviews(review_id, order_id → orders, review_score 1-5, review_comment_title, review_comment_message, review_creation_date, review_answer_timestamp)\n- products(product_id PK, product_category_name, product_name_lenght, product_description_lenght, product_photos_qty, product_weight_g, product_length_cm, product_height_cm, product_width_cm)\n- sellers(seller_id PK, seller_zip_code_prefix, seller_city, seller_state)\n- product_category_name_translation(product_category_name PK, product_category_name_english)\nValeurs de `order_status` : delivered, shipped, canceled, unavailable, invoiced, processing, created, approved.\nValeurs de `payment_type` : credit_card, boleto, voucher, debit_card, not_defined.\n\n# Ordres de grandeur (contrôle de vraisemblance uniquement)\n- Environ 96 000 commandes livrées et 93 000 clients au total.\n- CA produits total : environ 13 M R$. Panier moyen : de l'ordre de 100 à 200 R$.\n- Données du 2016-09 au 2018-10, dont 20 mois complets."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "45a1f556-01fd-487c-aee6-cda6cd15206f",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-5-5",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 5.5"
+        },
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        96,
+        208
+      ],
+      "id": "484cb74e-ee4c-44e2-8bc8-ae727c4e667c",
+      "name": "Anthropic Chat Model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "j5V1l9yTqay4FtjO",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        208
+      ],
+      "id": "f1eb35c4-c891-45e7-a6a8-4a3f7ff52695",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $fromAI('sql_query', 'Requête SQL SELECT PostgreSQL complète à exécuter sur la base Olist', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.9,
+      "position": [
+        384,
+        208
+      ],
+      "id": "b8166f1c-6c14-40b4-9508-87de5f2becb3",
+      "name": "executer_sql",
+      "credentials": {
+        "postgres": {
+          "id": "6ONhSxWYKJWBYpAZ",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "executer_sql": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ea2a7263-300c-4d66-b732-c8d942a8c9f9",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "id": "GbFPSBaSFA520kd8",
+  "tags": []
+}
