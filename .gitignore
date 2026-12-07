@@ -1,0 +1,10 @@
+# Données Olist : à télécharger sur Kaggle, jamais dans le dépôt
+*.csv
+*.zip
+
+# Secrets
+.env
+*.env
+*credentials*
+*.pem
+*.crt
